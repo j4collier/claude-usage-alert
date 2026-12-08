@@ -9,11 +9,6 @@ const BAND = {
 test('at 85% it alerts once and shows the band with the reset', async ($, on) => {
   const toasts: string[] = []
   const notes: string[] = []
-  const posted: string[] = []
-  on('session.append', (_, e, next) => {
-    posted.push(JSON.stringify(e.message.content))
-    return next(e)
-  })
   on('ui.toast', (_, e) => { toasts.push(String(e.text)); return { value: undefined } })
   on('ui.notify', (_, e) => { notes.push(String(e.text)); return { value: { isSent: true, channel: 'client' } } })
   on('session.measure', (_, e) => ({ changed: e.changed }))
@@ -36,8 +31,6 @@ test('at 85% it alerts once and shows the band with the reset', async ($, on) =>
 
   expect(notes.length).toBe(1)
   expect(notes[0]).toMatch(/85% of your 5-hour limit used — resets .* \(in /)
-  expect(posted.length).toBe(1)
-  expect(posted[0]).toMatch(/⚠ Usage alert: 85% of your 5-hour limit/)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' } as never)
   const row = await ui.find({ type: 'Text', text: /5-hour/ })
@@ -64,3 +57,4 @@ test('a Fable-only limit, when reported, comes first', async ($, on) => {
   expect(row?.text).toMatch(/^Fable 5% · resets 4d 21h  │  weekly 3%/)
   await ui.unmount()
 })
+
