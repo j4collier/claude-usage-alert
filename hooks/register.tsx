@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, SessionRateLimit } from 'claude-code'
+import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
 
 import type { Window } from '../types'
 
@@ -51,7 +51,15 @@ const describe = (w: Window, now: number) => {
   return `${w.percentUsed}% of your ${name(w.kind)} limit used — ${when}`
 }
 
+// A notice row in the conversation itself: the phone app shows conversation
+// rows even where it draws nothing for mods. Claude never reads it.
+const postNotice = ($: EngineInterface, text: string) =>
+  $.session.append({ message: { type: 'system', content: [{ type: 'text', text }] } })
+
 export const register: Register = on => {
+  // Which screens asked for the line since the mod last loaded (for /usage-alert).
+  const asked = new Set<string>()
+
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'usage-alert',
@@ -77,6 +85,11 @@ export const register: Register = on => {
       const text = describe(w, now)
       $.ui.toast(text, { timeoutMs: 15000 })
       try {
+        await postNotice($, '⚠ Usage alert: ' + text)
+      } catch {
+        // the toast and notification still go out
+      }
+      try {
         const sent = await $.ui.notify(text, { title: 'Claude usage at ' + THRESHOLD + '%', key })
         if (!sent.isSent) $.ui.toast(text, { place: 'bar', key })
       } catch {
@@ -86,20 +99,28 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('command.run', { command: 'usage-alert' }, async $ => {
+  on('command.run', { command: 'usage-alert' }, async ($, e) => {
     const now = await $.clock.now()
+    if (e.args.trim() === 'test') {
+      await postNotice($, '⚠ Usage alert (test): this is what the 80% warning looks like.')
+      return { text: 'Posted a test notice to the conversation.' }
+    }
     const { rateLimits } = await $.session.usage()
+    const screens = (await $.session.surfaces()).join(', ') || 'none'
+    const drawn = [...asked].join(', ') || 'none yet'
+    const check = `\nScreens connected: ${screens}. Asked to draw the line: ${drawn}.`
     if (rateLimits.length === 0) {
-      return { text: 'No usage limits reported yet (they appear after the first reply on a subscription plan).' }
+      return { text: 'No usage limits reported yet (they appear after the first reply on a subscription plan).' + check }
     }
     const lines = rateLimits.map((r: SessionRateLimit) =>
       describe({ kind: r.kind, percentUsed: r.percentUsed, resetsAt: r.resetsAt }, now))
-    return { text: lines.join('\n') + `\nYou get an alert at ${THRESHOLD}%.` }
+    return { text: lines.join('\n') + `\nYou get an alert at ${THRESHOLD}%.` + check }
   })
 
   // Always on: one thin line above the message box in Claude's orange,
   // with a warning mark once any limit is at 80%.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    asked.add(String(e.surface))
     if (e.props.hasSurvey) return next(e)
     const list = ordered(await read($, windows))
     const { Text } = $.ui.resolve(e)
