@@ -34,6 +34,26 @@ test('at 85% it alerts once and shows the band with the reset', async ($, on) =>
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' } as never)
   const row = await ui.find({ type: 'Text', text: /5-hour/ })
-  expect(row?.text).toMatch(/5-hour 85% \(resets in 2h 10m\) · weekly 40%/)
+  expect(row?.text).toBe('⚠ 5-hour 85% · resets 2h 10m  │  weekly 40% · resets 3d 6h')
+  await ui.unmount()
+})
+
+test('a Fable-only limit, when reported, comes first', async ($, on) => {
+  const store: Record<string, unknown> = {}
+  on('store.get', (_, e) => ({ value: store[String(e.key)] }))
+  on('store.set', (_, e) => { store[String(e.key)] = e.value; return { value: undefined } })
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+  on('clock.now', () => ({ value: Date.parse('2026-12-08T17:50:00Z') }))
+  await $.session.measure({
+    context: { window: 200000 },
+    rateLimits: [
+      { kind: 'seven_day', percentUsed: 3, resetsAt: '2026-12-13T15:00:00Z' },
+      { kind: 'seven_day_fable', percentUsed: 5, resetsAt: '2026-12-13T15:00:00Z' },
+    ],
+    changed: ['rateLimits'],
+  } as never)
+  const ui = await $.ui.mount({ ...BAND, surface: 'mobile' } as never)
+  const row = await ui.find({ type: 'Text', text: /Fable/ })
+  expect(row?.text).toMatch(/^Fable 5% · resets 4d 21h  │  weekly 3%/)
   await ui.unmount()
 })

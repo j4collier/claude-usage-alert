@@ -1,6 +1,6 @@
 # Usage Alert
 
-A Claude Code plugin that keeps your plan's usage on screen. A line above the message box always shows how much of your 5-hour and weekly limits you've used and when each one resets. When any limit reaches 80%, the line turns yellow and you get a notification with the reset time, once per reset period. Type `/usage-alert` for the full details. Reset times are shown in Indiana time (`TIME_ZONE` in `hooks/register.tsx`).
+A Claude Code plugin that keeps your plan's usage on screen. A thin line in Claude's orange sits above the message box and always shows how much of your 5-hour and weekly limits you've used and when each one resets. If Claude Code reports a Fable-only limit, it's shown first. When any limit reaches 80%, the line gets a warning mark and you get a notification with the reset time, once per reset period. Type `/usage-alert` for the full details. Reset times are shown in Indiana time (`TIME_ZONE` in `hooks/register.tsx`).
 
 ## Install
 

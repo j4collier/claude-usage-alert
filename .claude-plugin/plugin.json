@@ -1,1 +1,1 @@
-{ "name": "usage-alert", "version": "0.1.0", "description": "Alerts at 80% of a usage limit and says when it resets", "types": "./types/index.d.ts" }
+{ "name": "usage-alert", "version": "0.2.0", "description": "Alerts at 80% of a usage limit and says when it resets", "types": "./types/index.d.ts" }

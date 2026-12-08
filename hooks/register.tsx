@@ -12,10 +12,16 @@ const toWindows = (list: SessionRateLimit[]): Window[] =>
   list.map(r => ({ kind: r.kind, percentUsed: r.percentUsed, resetsAt: r.resetsAt }))
 
 const short = (w: Window, now: number) =>
-  `${name(w.kind)} ${w.percentUsed}%` + (w.resetsAt ? ` (resets in ${untilText(w.resetsAt, now)})` : '')
+  `${name(w.kind)} ${w.percentUsed}%` + (w.resetsAt ? ` · resets ${untilText(w.resetsAt, now)}` : '')
+
+const isFable = (kind: string) => /fable/i.test(kind)
 
 const name = (kind: string) =>
-  kind === 'five_hour' ? '5-hour' : kind === 'seven_day' ? 'weekly' : kind.replace(/_/g, ' ')
+  isFable(kind) ? 'Fable' : kind === 'five_hour' ? '5-hour' : kind === 'seven_day' ? 'weekly' : kind.replace(/_/g, ' ')
+
+// Fable's own limit first, whenever Claude Code reports one.
+const ordered = (list: Window[]) =>
+  [...list.filter(w => isFable(w.kind)), ...list.filter(w => !isFable(w.kind))]
 
 const clockTime = (iso: string) => {
   const d = new Date(iso)
@@ -91,17 +97,18 @@ export const register: Register = on => {
     return { text: lines.join('\n') + `\nYou get an alert at ${THRESHOLD}%.` }
   })
 
-  // Always on: a line above the message box, yellow once any limit is at 80%.
+  // Always on: one thin line above the message box in Claude's orange,
+  // with a warning mark once any limit is at 80%.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
-    const list = await read($, windows)
+    const list = ordered(await read($, windows))
     const { Text } = $.ui.resolve(e)
     if (list.length === 0) {
-      return <Text dimColor>Usage: shows after Claude's next reply</Text>
+      return <Text color="claude" wrap="truncate-end">Usage: after Claude's next reply</Text>
     }
     const now = await $.clock.now()
     const isHigh = list.some(w => w.percentUsed >= THRESHOLD)
-    const line = 'Usage: ' + list.map(w => short(w, now)).join(' · ')
-    return isHigh ? <Text color="yellow">⚠ {line}</Text> : <Text dimColor>{line}</Text>
+    const line = (isHigh ? '⚠ ' : '') + list.map(w => short(w, now)).join('  │  ')
+    return <Text color="claude" bold={isHigh} wrap="truncate-end">{line}</Text>
   })
 }
